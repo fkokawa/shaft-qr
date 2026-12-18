@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <title>連続QR読取（ShaftStock連携）</title>
+  <title>QR読取（ShaftStock連携）</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -13,8 +13,17 @@
       padding: 16px;
       background: #f7fafc;
       color: #1a202c;
+      transition: background-color 0.25s ease;
     }
-    h1 { font-size: 1.1rem; margin: 0 0 12px; text-align: center; }
+    body.scan-flash {
+      background: #dcfce7;
+    }
+    h1 {
+      font-size: 1.1rem;
+      margin: 0 0 12px;
+      text-align: center;
+      font-weight: 800;
+    }
     #reader {
       width: 100%;
       max-width: 480px;
@@ -23,16 +32,79 @@
       overflow: hidden;
       background: #fff;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      border: 3px solid transparent;
+      transition: border-color 0.25s ease;
+    }
+    #reader.scanned-border {
+      border-color: #16a34a;
     }
     .box {
       max-width: 480px;
       margin: 0 auto 12px;
-      padding: 12px;
-      border-radius: 12px;
+      padding: 14px;
+      border-radius: 14px;
       background: #fff;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
     }
-    #status { font-size: 0.85rem; font-weight: 700; text-align: center; color: #2b6cb0; }
+    #status {
+      font-size: 0.85rem;
+      font-weight: 800;
+      text-align: center;
+      color: #2b6cb0;
+      line-height: 1.5;
+    }
+    #status.status-ok {
+      color: #15803d;
+    }
+    #status.status-err {
+      color: #c53030;
+    }
+
+    /* 読み取り直後の商品名プレビューカード */
+    .preview-card {
+      border: 2px solid #cbd5e0;
+      border-left: 6px solid #3182ce;
+      border-radius: 14px;
+      padding: 14px;
+      background: #f8fafc;
+      transition: all 0.2s ease;
+    }
+    .preview-card.is-detected {
+      background: #f0fdf4;
+      border-color: #86efac;
+      border-left-color: #16a34a;
+    }
+    .preview-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #64748b;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+    .preview-item-name {
+      font-size: 1.35rem;
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.35;
+      word-break: break-all;
+    }
+    .preview-empty {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .preview-dest {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #cbd5e0;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: #1e40af;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     .list-item {
       display: flex;
       justify-content: space-between;
@@ -42,30 +114,61 @@
       font-size: 0.9rem;
       font-weight: 700;
     }
-    .btn-row { display: flex; gap: 10px; max-width: 480px; margin: 0 auto 10px; }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      max-width: 480px;
+      margin: 0 auto 10px;
+    }
     button {
       flex: 1;
-      height: 48px;
+      height: 50px;
       border: none;
       border-radius: 12px;
       font-size: 0.9rem;
       font-weight: 800;
       cursor: pointer;
     }
-    .btn-go { background: #3182ce; color: #fff; }
-    .btn-clear { background: #e2e8f0; color: #2d3748; }
-    .btn-back-wrap { max-width: 480px; margin: 0 auto; }
-    .btn-back { width: 100%; background: #4a5568; color: #fff; }
+    .btn-go {
+      background: #2563eb;
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+    }
+    .btn-clear {
+      background: #e2e8f0;
+      color: #2d3748;
+    }
+    .btn-back-wrap {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    .btn-back {
+      width: 100%;
+      background: #4a5568;
+      color: #fff;
+    }
   </style>
 </head>
 <body>
-  <h1>連続QRスキャン</h1>
+  <h1>QRスキャン（仮現品票・製品確認）</h1>
   <div id="reader"></div>
-  <div class="box"><div id="status">カメラを起動しています...</div></div>
+
+  <div class="box">
+    <div id="status">カメラを起動しています...</div>
+  </div>
+
+  <!-- 一番確認したい「商品名」を大きく表示するカード -->
+  <div class="box">
+    <div id="preview-card" class="preview-card">
+      <div class="preview-label">読み取った商品名</div>
+      <div id="preview-name" class="preview-empty">まだQRコードが読み取られていません</div>
+      <div id="preview-dest" class="preview-dest" style="display:none;"></div>
+    </div>
+  </div>
 
   <div class="box">
     <div style="font-size:0.75rem; font-weight:800; color:#718096; margin-bottom:6px;">
-      読取リスト（<span id="count">0</span>件）
+      読取履歴（<span id="count">0</span>件）
     </div>
     <div id="scanned-list"></div>
   </div>
@@ -84,6 +187,10 @@
     var statusEl = document.getElementById("status");
     var listEl = document.getElementById("scanned-list");
     var countEl = document.getElementById("count");
+    var previewCardEl = document.getElementById("preview-card");
+    var previewNameEl = document.getElementById("preview-name");
+    var previewDestEl = document.getElementById("preview-dest");
+    var readerEl = document.getElementById("reader");
     var html5QrCode = new Html5Qrcode("reader");
 
     var scannedQueue = [];
@@ -91,10 +198,65 @@
     var lastScanAt = 0;
     var COOLDOWN_MS = 1500;
     var leaving = false;
+    var audioCtx = null;
 
     function escHtml(s) {
       return String(s === null || s === undefined ? "" : s)
         .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function playBeep() {
+      try {
+        var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(980, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.14);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.15);
+      } catch (e) {}
+    }
+
+    function triggerScanFeedback(code) {
+      playBeep();
+      if (navigator.vibrate) navigator.vibrate([25, 40, 25]);
+
+      document.body.classList.add("scan-flash");
+      readerEl.classList.add("scanned-border");
+      previewCardEl.classList.add("is-detected");
+
+      previewNameEl.className = "preview-item-name";
+      previewNameEl.innerText = code;
+
+      previewDestEl.style.display = "flex";
+      if (scannedQueue.length === 1) {
+        previewDestEl.innerText = "▶ 「在庫画面へ進む」で該当商品を検索・段取り画面へ移動します";
+      } else {
+        previewDestEl.innerText = "▶ 複数件（" + scannedQueue.length + "件）を読み取り中：「在庫画面へ進む」で一覧反映します";
+      }
+
+      statusEl.className = "status-ok";
+      statusEl.innerText = "✓ 読み取り完了：「" + code + "」";
+
+      setTimeout(function() {
+        document.body.classList.remove("scan-flash");
+        readerEl.classList.remove("scanned-border");
+      }, 450);
+    }
+
+    function resetPreview() {
+      previewCardEl.classList.remove("is-detected");
+      previewNameEl.className = "preview-empty";
+      previewNameEl.innerText = "まだQRコードが読み取られていません";
+      previewDestEl.style.display = "none";
+      previewDestEl.innerText = "";
     }
 
     function renderScannedList() {
@@ -111,8 +273,10 @@
     function clearScanned() {
       scannedQueue = [];
       lastText = "";
+      resetPreview();
       renderScannedList();
-      statusEl.innerText = "リストをクリアしました。続けてスキャンできます。";
+      statusEl.className = "";
+      statusEl.innerText = "リセットしました。QRコードをカメラにかざしてください。";
     }
 
     function navigateUrl(url) {
@@ -128,6 +292,7 @@
         alert("GAS_APP_URL にGAS WebアプリのURLを設定してください。");
         return;
       }
+      statusEl.className = "";
       statusEl.innerText = "在庫画面へ戻っています...";
       navigateUrl(GAS_APP_URL);
     }
@@ -148,9 +313,8 @@
         scannedQueue.push({ code: code, qty: 1 });
       }
 
-      if (navigator.vibrate) navigator.vibrate(20);
-      statusEl.innerText = "読取追加: " + code + "（合計 " + scannedQueue.length + " 品目）";
       renderScannedList();
+      triggerScanFeedback(code);
     }
 
     function submitToGas() {
@@ -162,6 +326,9 @@
         alert("先にQRコードを読み取ってください。");
         return;
       }
+      statusEl.className = "status-ok";
+      statusEl.innerText = "GAS在庫画面へ移動しています...";
+
       var sep = GAS_APP_URL.indexOf("?") === -1 ? "?" : "&";
       var targetUrl;
       if (scannedQueue.length === 1) {
@@ -181,7 +348,7 @@
       function() {}
     ).catch(function(err) {
       var msg = (err && (err.name || err.message)) ? (err.name || err.message) : String(err);
-      statusEl.style.color = "#c53030";
+      statusEl.className = "status-err";
       statusEl.innerText = "カメラ起動エラー: " + msg;
     });
   </script>
