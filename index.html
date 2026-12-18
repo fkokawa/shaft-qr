@@ -79,7 +79,6 @@
   </div>
 
   <script>
-    // ★ ご自身のGAS WebアプリURL（/exec まで）に変更してください
     var GAS_APP_URL = "https://script.google.com/macros/s/AKfycbwouIMv4gOAaQF83rvVfL1c7uNxu3m-4kIbQZlZelwZTY5cujtWSAu9v7u0SEo6T9aO/exec";
 
     var statusEl = document.getElementById("status");
@@ -125,7 +124,7 @@
     }
 
     function backToGasWithoutScan() {
-      if (!GAS_APP_URL || GAS_APP_URL.indexOf("https://script.google.com/macros/s/AKfycbwouIMv4gOAaQF83rvVfL1c7uNxu3m-4kIbQZlZelwZTY5cujtWSAu9v7u0SEo6T9aO/exec") !== -1) {
+      if (!GAS_APP_URL || GAS_APP_URL.indexOf("YOUR_DEPLOYMENT_ID") !== -1) {
         alert("GAS_APP_URL にGAS WebアプリのURLを設定してください。");
         return;
       }
@@ -155,7 +154,7 @@
     }
 
     function submitToGas() {
-      if (!GAS_APP_URL || GAS_APP_URL.indexOf("https://script.google.com/macros/s/AKfycbwouIMv4gOAaQF83rvVfL1c7uNxu3m-4kIbQZlZelwZTY5cujtWSAu9v7u0SEo6T9aO/exec") !== -1) {
+      if (!GAS_APP_URL || GAS_APP_URL.indexOf("YOUR_DEPLOYMENT_ID") !== -1) {
         alert("GAS_APP_URL にGAS WebアプリのURLを設定してください。");
         return;
       }
