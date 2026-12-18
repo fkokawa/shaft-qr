@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>連続QR読取（ShaftStock連携）</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans JP", sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #f7fafc;
+      color: #1a202c;
+    }
+    h1 { font-size: 1.1rem; margin: 0 0 12px; text-align: center; }
+    #reader {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto 12px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+    .box {
+      max-width: 480px;
+      margin: 0 auto 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+    #status { font-size: 0.85rem; font-weight: 700; text-align: center; color: #2b6cb0; }
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-bottom: 1px solid #edf2f7;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    .btn-row { display: flex; gap: 10px; max-width: 480px; margin: 0 auto; }
+    button {
+      flex: 1;
+      height: 48px;
+      border: none;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-go { background: #3182ce; color: #fff; }
+    .btn-clear { background: #e2e8f0; color: #2d3748; }
+  </style>
+</head>
+<body>
+  <h1>連続QRスキャン</h1>
+  <div id="reader"></div>
+  <div class="box"><div id="status">カメラを起動しています...</div></div>
+
+  <div class="box">
+    <div style="font-size:0.75rem; font-weight:800; color:#718096; margin-bottom:6px;">
+      読取リスト（<span id="count">0</span>件）
+    </div>
+    <div id="scanned-list"></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-clear" onclick="clearScanned()">クリア</button>
+    <button class="btn-go" onclick="submitToGas()">在庫画面へ進む</button>
+  </div>
+
+  <script>
+    // ★ ご自身のGAS WebアプリURL（/exec まで）に変更してください
+    var GAS_APP_URL = "https://script.google.com/macros/s/AKfycbwouIMv4gOAaQF83rvVfL1c7uNxu3m-4kIbQZlZelwZTY5cujtWSAu9v7u0SEo6T9aO/exec";
+
+    var statusEl = document.getElementById("status");
+    var listEl = document.getElementById("scanned-list");
+    var countEl = document.getElementById("count");
+    var html5QrCode = new Html5Qrcode("reader");
+
+    var scannedQueue = [];
+    var lastText = "";
+    var lastScanAt = 0;
+    var COOLDOWN_MS = 1500; // 同一QRの連続誤読防止（1.5秒）
+
+    function renderScannedList() {
+      countEl.innerText = scannedQueue.length;
+      if (scannedQueue.length === 0) {
+        listEl.innerHTML = '<div style="color:#a0aec0; font-size:0.8rem; padding:8px;">まだ読み取りがありません</div>';
+        return;
+      }
+      listEl.innerHTML = scannedQueue.map(function(item, idx) {
+        return '<div class="list-item"><span>' + (idx + 1) + '. ' + item.code + '</span><span>×' + item.qty + '</span></div>';
+      }).join("");
+    }
+
+    function clearScanned() {
+      scannedQueue = [];
+      lastText = "";
+      renderScannedList();
+      statusEl.innerText = "リストをクリアしました。続けてスキャンできます。";
+    }
+
+    function onScanSuccess(decodedText) {
+      var code = String(decodedText || "").trim();
+      if (!code) return;
+      var now = Date.now();
+      if (code === lastText && (now - lastScanAt) < COOLDOWN_MS) return;
+      lastText = code;
+      lastScanAt = now;
+
+      var existing = scannedQueue.find(function(x) { return x.code === code; });
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        scannedQueue.push({ code: code, qty: 1 });
+      }
+
+      if (navigator.vibrate) navigator.vibrate(20);
+      statusEl.innerText = "読取追加: " + code + "（合計 " + scannedQueue.length + " 品目）";
+      renderScannedList();
+    }
+
+    function submitToGas() {
+      if (scannedQueue.length === 0) {
+        alert("先にQRコードを読み取ってください。");
+        return;
+      }
+      var sep = GAS_APP_URL.indexOf("?") === -1 ? "?" : "&";
+      var targetUrl;
+      if (scannedQueue.length === 1) {
+        targetUrl = GAS_APP_URL + sep + "qr=" + encodeURIComponent(scannedQueue[0].code) + "&action=ship";
+      } else {
+        var joined = scannedQueue.map(function(x) { return encodeURIComponent(x.code); }).join(",");
+        targetUrl = GAS_APP_URL + sep + "items=" + joined;
+      }
+      html5QrCode.stop().catch(function() {}).finally(function() {
+        window.location.href = targetUrl;
+      });
+    }
+
+    renderScannedList();
+    html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 12, qrbox: 250 },
+      onScanSuccess,
+      function() {}
+    ).catch(function(err) {
+      var msg = (err && (err.name || err.message)) ? (err.name || err.message) : String(err);
+      statusEl.style.color = "#c53030";
+      statusEl.innerText = "カメラ起動エラー: " + msg;
+    });
+  </script>
+</body>
+</html>
