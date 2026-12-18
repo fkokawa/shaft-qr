@@ -16,7 +16,7 @@
       transition: background-color 0.25s ease;
     }
     body.scan-flash {
-      background: #dcfce7;
+      background: #bbf7d0;
     }
     h1 {
       font-size: 1.1rem;
@@ -60,7 +60,6 @@
       color: #c53030;
     }
 
-    /* 読み取り直後の商品名プレビューカード */
     .preview-card {
       border: 2px solid #cbd5e0;
       border-left: 6px solid #3182ce;
@@ -157,7 +156,6 @@
     <div id="status">カメラを起動しています...</div>
   </div>
 
-  <!-- 一番確認したい「商品名」を大きく表示するカード -->
   <div class="box">
     <div id="preview-card" class="preview-card">
       <div class="preview-label">読み取った商品名</div>
@@ -224,9 +222,17 @@
       } catch (e) {}
     }
 
+    function tryVibrate() {
+      try {
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          navigator.vibrate([40, 30, 40]);
+        }
+      } catch (e) {}
+    }
+
     function triggerScanFeedback(code) {
       playBeep();
-      if (navigator.vibrate) navigator.vibrate([25, 40, 25]);
+      tryVibrate();
 
       document.body.classList.add("scan-flash");
       readerEl.classList.add("scanned-border");
@@ -237,9 +243,9 @@
 
       previewDestEl.style.display = "flex";
       if (scannedQueue.length === 1) {
-        previewDestEl.innerText = "▶ 「在庫画面へ進む」で該当商品を検索・段取り画面へ移動します";
+        previewDestEl.innerText = "▶ 「在庫画面へ進む」でGASへ移動（出荷予定ありなら段取り画面、なしなら検索表示）";
       } else {
-        previewDestEl.innerText = "▶ 複数件（" + scannedQueue.length + "件）を読み取り中：「在庫画面へ進む」で一覧反映します";
+        previewDestEl.innerText = "▶ 複数件（" + scannedQueue.length + "件）読取中：「在庫画面へ進む」で一覧反映します";
       }
 
       statusEl.className = "status-ok";
@@ -248,7 +254,7 @@
       setTimeout(function() {
         document.body.classList.remove("scan-flash");
         readerEl.classList.remove("scanned-border");
-      }, 450);
+      }, 500);
     }
 
     function resetPreview() {
