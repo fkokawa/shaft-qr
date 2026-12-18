@@ -298,8 +298,14 @@
         alert("GAS_APP_URL にGAS WebアプリのURLを設定してください。");
         return;
       }
+      // 「クリア」を押さずに戻った場合でも読取情報を破棄して素のGAS画面へ戻す
+      scannedQueue = [];
+      lastText = "";
+      resetPreview();
+      renderScannedList();
+
       statusEl.className = "";
-      statusEl.innerText = "在庫画面へ戻っています...";
+      statusEl.innerText = "読取情報を破棄して在庫画面へ戻っています...";
       navigateUrl(GAS_APP_URL);
     }
 
